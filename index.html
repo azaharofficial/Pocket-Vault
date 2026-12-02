@@ -1588,11 +1588,38 @@
 
     .bank-card-mid {
       display: flex;
-      align-items: center;
+      flex-direction: column;
+      align-items: flex-start;
       justify-content: flex-start;
-      gap: 6px;
+      gap: 3px;
       min-height: 24px;
-      flex-wrap: wrap;
+    }
+
+    .bank-fee-waiver-line {
+      display: inline-flex;
+      align-items: baseline;
+      justify-content: flex-start;
+      gap: 3px;
+      max-width: 100%;
+      padding: 1px 4px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
+      text-align: left;
+      font-family: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.82);
+      touch-action: manipulation;
+    }
+
+    .bank-fee-waiver-line:hover,
+    .bank-fee-waiver-line:focus-visible {
+      border-color: rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.07);
+      outline: none;
     }
 
     .bank-meta-pills {
@@ -3527,6 +3554,80 @@
       }
     }
 
+  
+    /* Card Long-Press Copy / Paste Action Menu */
+    .card-action-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 12px;
+    }
+
+    .card-action-btn {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--bg-slab-inner);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-align: left;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .card-action-btn:hover:not(:disabled) {
+      background: var(--bg-card-hover);
+      border-color: var(--border-light);
+      transform: translateY(-1px);
+    }
+
+    .card-action-btn.primary {
+      background: var(--accent-soft);
+      border-color: rgba(96, 165, 250, 0.55);
+      color: #dbeafe;
+    }
+
+    html[data-theme="light"] .card-action-btn.primary {
+      color: #1d4ed8;
+    }
+
+    .card-action-btn.paste-ready {
+      background: var(--success-soft);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+    }
+
+    html[data-theme="light"] .card-action-btn.paste-ready {
+      color: #047857;
+    }
+
+    .card-action-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .card-action-btn-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .card-action-sub {
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 150px;
+    }
+
   </style>
 </head>
 <body>
@@ -3590,6 +3691,11 @@
           <button type="button" class="btn-sm" style="color: var(--text-muted);" onclick="promptResetFromLock()">Forgot password? Reset local vault</button>
         </div>
       </form>
+
+      <div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); text-align: center;">
+        <button type="button" class="btn btn-secondary btn-sm" style="width: 100%;" onclick="openBackupFromAuthScreen()">📂 Open / Link Encrypted Backup JSON</button>
+        <input type="file" id="authImportFileInput" accept=".json,application/json" class="hidden" onchange="importEncryptedVault(event)" />
+      </div>
 
       <div class="crypto-badge">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
@@ -4107,12 +4213,17 @@
             </div>
           </div>
 
+          <div class="form-group" id="feeWaiverFieldWrap" style="display: none;">
+            <label class="form-label" for="cardFeeWaiverInput">Fee Waiver Criteria</label>
+            <input type="text" id="cardFeeWaiverInput" maxlength="60" placeholder="e.g. ₹2,00,000 / year" autocomplete="off" />
+          </div>
+
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
             <div class="form-group">
               <label class="form-label" for="cardLoungeQuarterInput">Airport Lounge / Quarter</label>
-              <input type="text" id="cardLoungeQuarterInput" inputmode="numeric" maxlength="6" placeholder="e.g. 2" autocomplete="off" oninput="this.value = this.value.replace(/[^\d]/g, '')" />
+              <input type="text" id="cardLoungeQuarterInput" inputmode="numeric" maxlength="6" placeholder="e.g. 2" autocomplete="off" oninput="this.value = this.value.replace(/[^\d]/g, ''); syncModalSpendCriteriaVisibility();" />
             </div>
-            <div class="form-group">
+            <div class="form-group" id="modalSpendCriteriaWrap">
               <label class="form-label" for="cardSpendCriteriaInput">Spend Criteria / Quarter</label>
               <div class="rupee-input-wrap">
                 <span class="rupee-prefix" aria-hidden="true">₹</span>
@@ -4299,6 +4410,39 @@
         <button type="button" id="bgModePhotoBtn" class="bg-mode-choice" onclick="selectPhotoFromBgMenu()">
           <span class="bg-mode-icon">🖼️</span>
           <span>Photo</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LONG-PRESS CARD ACTION MENU (COPY / PASTE / DUPLICATE / EDIT / BACKGROUND) -->
+  <div id="cardActionModalBackdrop" class="modal-backdrop hidden" onclick="if (event.target === this) closeCardActionModal()">
+    <div class="modal bg-mode-menu">
+      <div class="note-modal-top" style="margin-bottom: 4px;">
+        <span class="note-modal-label">Card Options</span>
+        <div class="note-modal-actions">
+          <button type="button" class="note-action-btn cancel" onclick="closeCardActionModal()" title="Close">✕</button>
+        </div>
+      </div>
+      <div id="cardActionTargetName" style="font-size: 0.78rem; color: var(--text-secondary);"></div>
+      <div class="card-action-list">
+        <button type="button" class="card-action-btn primary" onclick="duplicateTargetCard()">
+          <span class="card-action-btn-left"><span>📑</span><span>Copy &amp; Paste Same Card</span></span>
+          <span class="card-action-sub">Instant clone</span>
+        </button>
+        <button type="button" class="card-action-btn" onclick="copyTargetCard()">
+          <span class="card-action-btn-left"><span>📋</span><span>Copy Card</span></span>
+          <span class="card-action-sub">Save to clipboard</span>
+        </button>
+        <button type="button" id="cardActionPasteBtn" class="card-action-btn" onclick="pasteCopiedCard()" disabled>
+          <span class="card-action-btn-left"><span>📥</span><span>Paste Card</span></span>
+          <span id="cardActionPasteSub" class="card-action-sub">Nothing copied</span>
+        </button>
+        <button type="button" class="card-action-btn" onclick="editTargetCardFromMenu()">
+          <span class="card-action-btn-left"><span>✏️</span><span>Edit Card Details</span></span>
+        </button>
+        <button type="button" class="card-action-btn" onclick="openBgMenuFromCardAction()">
+          <span class="card-action-btn-left"><span>🎨</span><span>Card Background</span></span>
         </button>
       </div>
     </div>
@@ -5326,7 +5470,9 @@
       currentSegmentIndex = 0;
       isFavoritesMode = false;
       revealedIds.clear();
+      copiedCardClipboard = null;
       clearTimeout(autoLockTimer);
+      closeCardActionModal();
       closeFilterPopover();
       document.getElementById('appShell').classList.add('hidden');
       document.getElementById('authScreen').classList.remove('hidden');
@@ -6045,6 +6191,7 @@
       title: { label: 'Card Name', size: 15, color: '#f8fafc' },
       cardKind: { label: 'Card Category', size: 10, color: '#f1f5f9' },
       cardFee: { label: 'Card Fee', size: 10, color: '#6ee7b7' },
+      cardFeeWaiver: { label: 'Fee waiver criteria', size: 9, color: '#fde68a' },
       cardBillingDay: { label: 'Billing Day (1–31)', size: 11, color: '#ffffff' },
       cardDueDay: { label: 'Due Day (1–31)', size: 11, color: '#ffffff' },
       cardNumber: { label: 'Card Number', size: 17, color: '#ffffff' },
@@ -6092,6 +6239,7 @@
       const stTitle = getCardTextStyle(item, 'title');
       const stKind = getCardTextStyle(item, 'cardKind');
       const stFee = getCardTextStyle(item, 'cardFee');
+      const stFeeWaiver = getCardTextStyle(item, 'cardFeeWaiver');
       const stBill = getCardTextStyle(item, 'cardBillingDay');
       const stDue = getCardTextStyle(item, 'cardDueDay');
       const stNum = getCardTextStyle(item, 'cardNumber');
@@ -6102,11 +6250,17 @@
       const stSpend = getCardTextStyle(item, 'cardSpendCriteria');
       const loungeLabel = escapeHtml((item.cardLoungeLabel || '').trim() || 'Airport Lounge/Quarter');
       const spendLabel = escapeHtml((item.cardSpendLabel || '').trim() || 'Spend Criteria/Quarter');
-      const loungeVal = (item.cardLoungeQuarter !== undefined && item.cardLoungeQuarter !== null && String(item.cardLoungeQuarter).trim() !== '')
-        ? escapeHtml(String(item.cardLoungeQuarter).trim())
-        : '--';
+      const rawLoungeStr = (item.cardLoungeQuarter !== undefined && item.cardLoungeQuarter !== null)
+        ? String(item.cardLoungeQuarter).trim()
+        : '';
+      const isLoungeZero = rawLoungeStr !== '' && Number(rawLoungeStr) === 0;
+      const loungeVal = rawLoungeStr !== '' ? escapeHtml(rawLoungeStr) : '--';
       const spendClean = stripRupeeAmount(item.cardSpendCriteria || '');
       const spendVal = spendClean ? `₹${escapeHtml(spendClean)}` : '₹--';
+      const feeWaiverLabel = escapeHtml((item.cardFeeWaiverLabel || '').trim() || 'Fee waiver criteria');
+      const feeWaiverVal = (item.cardFeeWaiver && String(item.cardFeeWaiver).trim())
+        ? escapeHtml(String(item.cardFeeWaiver).trim())
+        : '--';
 
       const creditMidHtml = isCredit ? `
             <div class="bank-mid-dates">
@@ -6169,6 +6323,11 @@
                   <span class="bank-kind-pill" onclick="openCardTextEditor(event, '${item.id}', 'cardKind')" title="Click to edit card type, font size & colour" style="font-size: ${stKind.size}px; color: ${escapeHtml(stKind.color)};">${escapeHtml(kind)}</span>
                   ${feeBadgeHtml}
                 </div>
+                ${feeType === 'Annual' ? `
+                <button type="button" class="bank-fee-waiver-line" onpointerdown="event.stopPropagation()" onclick="openCardTextEditor(event, '${item.id}', 'cardFeeWaiver')" title="Click to edit fee waiver criteria, font size & colour" style="font-size: ${stFeeWaiver.size}px; color: ${escapeHtml(stFeeWaiver.color)};">
+                  <span class="bank-perk-label">${feeWaiverLabel}:</span>
+                  <span class="bank-perk-val">${feeWaiverVal}</span>
+                </button>` : ''}
               </div>
             </div>
             <div class="bank-card-header-right">
@@ -6229,10 +6388,11 @@
                   <span class="bank-perk-label">${loungeLabel}:</span>
                   <span class="bank-perk-val">${loungeVal}</span>
                 </button>
+                ${!isLoungeZero ? `
                 <button type="button" class="bank-perk-line" onpointerdown="event.stopPropagation()" onclick="openCardTextEditor(event, '${item.id}', 'cardSpendCriteria')" title="Click to edit text, amount, font size & colour" style="font-size: ${stSpend.size}px; color: ${escapeHtml(stSpend.color)};">
                   <span class="bank-perk-label">${spendLabel}:</span>
                   <span class="bank-perk-val">${spendVal}</span>
-                </button>
+                </button>` : ''}
               </div>
             </div>
             <div class="bank-card-bottom-right" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()">
@@ -7022,10 +7182,128 @@
       input.click();
     }
 
+    let cardActionTargetId = null;
+    let cardActionTargetSlabEl = null;
+    let copiedCardClipboard = null;
+    let slabPressStartX = 0;
+    let slabPressStartY = 0;
+
+    function cloneCardItemExact(sourceItem, targetCategory = null) {
+      const clone = JSON.parse(JSON.stringify(sourceItem));
+      clone.id = crypto.randomUUID();
+      clone.itemType = 'card';
+      if (targetCategory) clone.category = targetCategory;
+      clone.updatedAt = Date.now();
+      return clone;
+    }
+
+    function refreshCardActionPasteUi() {
+      const pasteBtn = document.getElementById('cardActionPasteBtn');
+      const pasteSub = document.getElementById('cardActionPasteSub');
+      if (!pasteBtn || !pasteSub) return;
+      if (copiedCardClipboard) {
+        pasteBtn.disabled = false;
+        pasteBtn.classList.add('paste-ready');
+        pasteSub.textContent = copiedCardClipboard.title || 'Copied card';
+      } else {
+        pasteBtn.disabled = true;
+        pasteBtn.classList.remove('paste-ready');
+        pasteSub.textContent = 'Nothing copied';
+      }
+    }
+
+    function openCardActionModal(itemId, slabEl = null) {
+      const item = vaultItems.find(i => i.id === itemId);
+      if (!item) return;
+      cardActionTargetId = itemId;
+      cardActionTargetSlabEl = slabEl;
+      const nameEl = document.getElementById('cardActionTargetName');
+      if (nameEl) nameEl.textContent = item.title || 'Credit / Debit Card';
+      refreshCardActionPasteUi();
+      document.getElementById('cardActionModalBackdrop')?.classList.remove('hidden');
+    }
+
+    function closeCardActionModal() {
+      document.getElementById('cardActionModalBackdrop')?.classList.add('hidden');
+    }
+
+    function copyTargetCard() {
+      const item = vaultItems.find(i => i.id === cardActionTargetId);
+      if (!item) return;
+      copiedCardClipboard = JSON.parse(JSON.stringify(item));
+      refreshCardActionPasteUi();
+      showToast(`Copied "${item.title}" — tap Paste Card anytime`);
+    }
+
+    async function pasteCopiedCard() {
+      if (!copiedCardClipboard) {
+        showToast('Copy a card first');
+        return;
+      }
+      const targetIdx = vaultItems.findIndex(i => i.id === cardActionTargetId);
+      const targetItem = targetIdx >= 0 ? vaultItems[targetIdx] : null;
+      const targetCategory = (targetItem && targetItem.category) || copiedCardClipboard.category || 'cards';
+      const pasted = cloneCardItemExact(copiedCardClipboard, targetCategory);
+
+      if (targetIdx >= 0) {
+        vaultItems.splice(targetIdx + 1, 0, pasted);
+      } else {
+        vaultItems.unshift(pasted);
+      }
+
+      await encryptAndSaveVault();
+      closeCardActionModal();
+      renderAll();
+      if (!isFavoritesMode) goToSegment(currentSegmentIndex, false);
+      showToast(`Pasted "${pasted.title}"`);
+    }
+
+    async function duplicateTargetCard() {
+      const targetIdx = vaultItems.findIndex(i => i.id === cardActionTargetId);
+      if (targetIdx < 0) return;
+      const item = vaultItems[targetIdx];
+      copiedCardClipboard = JSON.parse(JSON.stringify(item));
+      const duplicated = cloneCardItemExact(item, item.category);
+      vaultItems.splice(targetIdx + 1, 0, duplicated);
+
+      await encryptAndSaveVault();
+      closeCardActionModal();
+      renderAll();
+      if (!isFavoritesMode) goToSegment(currentSegmentIndex, false);
+      showToast(`Copied & pasted "${item.title}"`);
+    }
+
+    function editTargetCardFromMenu() {
+      const item = vaultItems.find(i => i.id === cardActionTargetId);
+      closeCardActionModal();
+      if (!item) return;
+      openItemModal(item.id, item.category);
+    }
+
+    function openBgMenuFromCardAction() {
+      const targetId = cardActionTargetId;
+      const slabEl = cardActionTargetSlabEl;
+      closeCardActionModal();
+      if (!targetId) return;
+      openBgModeMenu(targetId, slabEl);
+    }
+
+    window.openCardActionModal = openCardActionModal;
+    window.closeCardActionModal = closeCardActionModal;
+    window.copyTargetCard = copyTargetCard;
+    window.pasteCopiedCard = pasteCopiedCard;
+    window.duplicateTargetCard = duplicateTargetCard;
+    window.editTargetCardFromMenu = editTargetCardFromMenu;
+    window.openBgMenuFromCardAction = openBgMenuFromCardAction;
+
     function triggerLongPressAction(itemId, slabEl = null) {
       const item = vaultItems.find(i => i.id === itemId);
       if (!item) return;
-      openItemModal(item.id, item.category);
+      if (isCardItem(item)) {
+        openCardActionModal(item.id, slabEl);
+      } else {
+        openItemModal(item.id, item.category);
+      }
     }
 
     function startSlabLongPress(event, itemId) {
@@ -7034,6 +7312,8 @@
       }
       const slabEl = event.currentTarget;
       slabLongPressTriggered = false;
+      slabPressStartX = event ? event.clientX : 0;
+      slabPressStartY = event ? event.clientY : 0;
       clearTimeout(longPressTimer);
       if (slabEl) slabEl.classList.add('long-pressing');
       longPressTimer = setTimeout(() => {
@@ -7052,6 +7332,15 @@
         event.currentTarget.classList.remove('long-pressing');
       }
     }
+
+    window.addEventListener('pointermove', (e) => {
+      if (!longPressTimer) return;
+      if (Math.abs(e.clientX - slabPressStartX) > 12 || Math.abs(e.clientY - slabPressStartY) > 12) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+        document.querySelectorAll('.long-pressing').forEach(el => el.classList.remove('long-pressing'));
+      }
+    }, { passive: true });
 
     function handleSlabContextMenu(event, itemId) {
       if (event && event.target && event.target.closest && event.target.closest('input, textarea, select')) {
@@ -7329,6 +7618,10 @@
         const lbl = (document.getElementById('ctPerkLabelInput')?.value || '').trim() || 'Spend Criteria/Quarter';
         const ch = stripRupeeAmount(document.getElementById('ctRupeeOnlyInput')?.value || '');
         previewText = `${lbl}: ₹${ch || '--'}`;
+      } else if (field === 'cardFeeWaiver') {
+        const lbl = (document.getElementById('ctPerkLabelInput')?.value || '').trim() || 'Fee waiver criteria';
+        const val = (document.getElementById('ctValueInput')?.value || '').trim();
+        previewText = `${lbl}: ${val || '--'}`;
       } else if (field === 'cardLoungeQuarter') {
         const lbl = (document.getElementById('ctPerkLabelInput')?.value || '').trim() || 'Airport Lounge/Quarter';
         const num = (document.getElementById('ctValueInput')?.value || '').trim();
@@ -7368,7 +7661,7 @@
       const perkLabelWrap = document.getElementById('ctPerkLabelWrap');
       const perkLabelInp = document.getElementById('ctPerkLabelInput');
       const isRupeeOnly = field === 'cardSpendCriteria';
-      const isPerkField = field === 'cardLoungeQuarter' || field === 'cardSpendCriteria';
+      const isPerkField = field === 'cardLoungeQuarter' || field === 'cardSpendCriteria' || field === 'cardFeeWaiver';
       textWrap.classList.toggle('hidden', field === 'cardKind' || field === 'cardFee' || isRupeeOnly);
       kindWrap.classList.toggle('hidden', field !== 'cardKind');
       feeWrap.classList.toggle('hidden', field !== 'cardFee');
@@ -7377,7 +7670,9 @@
       if (perkLabelInp && isPerkField) {
         perkLabelInp.value = field === 'cardLoungeQuarter'
           ? ((item.cardLoungeLabel || '').trim() || 'Airport Lounge/Quarter')
-          : ((item.cardSpendLabel || '').trim() || 'Spend Criteria/Quarter');
+          : field === 'cardFeeWaiver'
+            ? ((item.cardFeeWaiverLabel || '').trim() || 'Fee waiver criteria')
+            : ((item.cardSpendLabel || '').trim() || 'Spend Criteria/Quarter');
       }
 
       const inp = document.getElementById('ctValueInput');
@@ -7393,7 +7688,7 @@
         if (lbl) lbl.textContent = meta.label;
         if (rInp) rInp.value = stripRupeeAmount(item.cardSpendCriteria || '');
       } else if (inp) {
-        inp.maxLength = field === 'cardNumber' ? 23 : field === 'cardExpiry' ? 5 : field === 'cardCvv' ? 4 : (field === 'cardBillingDay' || field === 'cardDueDay') ? 2 : field === 'cardLoungeQuarter' ? 6 : 40;
+        inp.maxLength = field === 'cardNumber' ? 23 : field === 'cardExpiry' ? 5 : field === 'cardCvv' ? 4 : (field === 'cardBillingDay' || field === 'cardDueDay') ? 2 : field === 'cardLoungeQuarter' ? 6 : field === 'cardFeeWaiver' ? 60 : 40;
         inp.inputMode = field === 'cardLoungeQuarter' ? 'numeric' : 'text';
         if (field === 'cardNumber') {
           inp.value = formatCardNumberDisplay(item.cardNumber || '', item.cardNetwork || 'Visa');
@@ -7501,6 +7796,10 @@
           const dayDigits = rawVal.replace(/\D/g, '');
           if (dayDigits && (Number(dayDigits) < 1 || Number(dayDigits) > 31)) { showToast('Day must be between 1 and 31'); return; }
           item[field] = dayDigits;
+        } else if (field === 'cardFeeWaiver') {
+          const customLbl = (document.getElementById('ctPerkLabelInput')?.value || '').trim();
+          item.cardFeeWaiverLabel = customLbl || 'Fee waiver criteria';
+          item.cardFeeWaiver = rawVal;
         } else if (field === 'cardLoungeQuarter') {
           const customLbl = (document.getElementById('ctPerkLabelInput')?.value || '').trim();
           item.cardLoungeLabel = customLbl || 'Airport Lounge/Quarter';
@@ -8193,7 +8492,19 @@
       document.getElementById('feeBtnLtf').classList.toggle('active', !isAnnual);
       document.getElementById('feeBtnAnnual').classList.toggle('active', isAnnual);
       document.getElementById('annualChargeFieldWrap').style.display = isAnnual ? 'block' : 'none';
+      const waiverWrap = document.getElementById('feeWaiverFieldWrap');
+      if (waiverWrap) waiverWrap.style.display = isAnnual ? 'block' : 'none';
     }
+
+    function syncModalSpendCriteriaVisibility() {
+      const loungeInp = document.getElementById('cardLoungeQuarterInput');
+      const spendWrap = document.getElementById('modalSpendCriteriaWrap');
+      if (!loungeInp || !spendWrap) return;
+      const val = loungeInp.value.trim();
+      const isZero = val !== '' && Number(val) === 0;
+      spendWrap.style.display = isZero ? 'none' : 'block';
+    }
+    window.syncModalSpendCriteriaVisibility = syncModalSpendCriteriaVisibility;
 
     function syncCreditOnlyVisibility() {
       const isCredit = (document.getElementById('cardKindInput').value || 'Credit Card') === 'Credit Card';
@@ -8288,10 +8599,13 @@
           document.getElementById('cardDueDayInput').value = item.cardDueDay || '';
           selectCardFeeType(item.cardFeeType === 'Annual' ? 'Annual' : 'Free');
           document.getElementById('cardAnnualChargeInput').value = stripRupeeAmount(item.cardAnnualCharge || '');
+          const waiverInp = document.getElementById('cardFeeWaiverInput');
+          if (waiverInp) waiverInp.value = item.cardFeeWaiver || '';
           const loungeInp = document.getElementById('cardLoungeQuarterInput');
           const spendInp = document.getElementById('cardSpendCriteriaInput');
-          if (loungeInp) loungeInp.value = item.cardLoungeQuarter || '';
+          if (loungeInp) loungeInp.value = item.cardLoungeQuarter !== undefined && item.cardLoungeQuarter !== null ? String(item.cardLoungeQuarter) : '';
           if (spendInp) spendInp.value = stripRupeeAmount(item.cardSpendCriteria || '');
+          syncModalSpendCriteriaVisibility();
           modalDraftBgMode = item.bgMode || (item.bgPhoto ? 'photo' : 'default');
           modalDraftSolidColor = item.solidBgColor || '#1e3a8a';
           modalDraftSecondColor = item.secondBgColor || '#0ea5e9';
@@ -8315,10 +8629,13 @@
         if (bSearchNew) bSearchNew.value = '';
         selectCardFeeType('Free');
         document.getElementById('cardAnnualChargeInput').value = '';
+        const waiverInpNew = document.getElementById('cardFeeWaiverInput');
+        if (waiverInpNew) waiverInpNew.value = '';
         const loungeInpNew = document.getElementById('cardLoungeQuarterInput');
         const spendInpNew = document.getElementById('cardSpendCriteriaInput');
         if (loungeInpNew) loungeInpNew.value = '';
         if (spendInpNew) spendInpNew.value = '';
+        syncModalSpendCriteriaVisibility();
         modalDraftBgMode = 'default';
         modalDraftSolidColor = '#1e3a8a';
         modalDraftSecondColor = '#0ea5e9';
@@ -8427,6 +8744,11 @@
             const isAnn = document.getElementById('cardFeeTypeInput').value === 'Annual';
             const cleanAmt = stripRupeeAmount(document.getElementById('cardAnnualChargeInput').value);
             return isAnn && cleanAmt ? `₹${cleanAmt}` : '';
+          })(),
+          cardFeeWaiverLabel: (existing && existing.cardFeeWaiverLabel) || undefined,
+          cardFeeWaiver: (() => {
+            const isAnn = document.getElementById('cardFeeTypeInput').value === 'Annual';
+            return isAnn ? (document.getElementById('cardFeeWaiverInput')?.value || '').trim() : '';
           })(),
           cardLoungeLabel: (existing && existing.cardLoungeLabel) || undefined,
           cardSpendLabel: (existing && existing.cardSpendLabel) || undefined,
@@ -8818,7 +9140,82 @@
       }
     }
 
+    async function openBackupFromAuthScreen() {
+      if (window.pocketVaultDesktop && typeof window.pocketVaultDesktop.pickBackupFile === 'function') {
+        const res = await window.pocketVaultDesktop.pickBackupFile(offlineFolderPath);
+        if (!res || res.canceled) return;
+        if (res.error) {
+          showToast(res.error);
+          return;
+        }
+        try {
+          const parsed = JSON.parse(res.content);
+          if (!parsed.salt || !parsed.iv || !parsed.ciphertext) {
+            throw new Error('Invalid format');
+          }
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+          if (res.folderPath) {
+            offlineFolderPath = res.folderPath;
+            const inp = document.getElementById('offlineFolderPathInput');
+            if (inp) inp.value = offlineFolderPath;
+            offlineHourlyAutoSync = true;
+            const offHrEl = document.getElementById('offlineHourlySyncToggle');
+            if (offHrEl) offHrEl.checked = true;
+            saveSettings();
+            refreshSyncStatusUi();
+          }
+          initAuthScreen();
+          showSyncedGreenStrip(`Linked ${res.fileName || 'backup'} — unlock with master password`);
+        } catch {
+          showToast('Invalid Pocket Vault encrypted JSON file');
+        }
+        return;
+      }
+      document.getElementById('authImportFileInput')?.click();
+    }
+
+    async function pullNewerDesktopBackupIfAvailable(silent = true) {
+      if (!window.pocketVaultDesktop || typeof window.pocketVaultDesktop.readBackup !== 'function') return;
+      if (!offlineFolderPath) return;
+      try {
+        const res = await window.pocketVaultDesktop.readBackup(offlineFolderPath, GDRIVE_BACKUP_FILENAME);
+        if (!res || !res.exists || !res.content) return;
+        const diskParsed = JSON.parse(res.content);
+        if (!diskParsed.salt || !diskParsed.iv || !diskParsed.ciphertext) return;
+
+        const localRaw = localStorage.getItem(STORAGE_KEY);
+        if (!localRaw) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(diskParsed));
+          if (!derivedKey) initAuthScreen();
+          if (!silent) showSyncedGreenStrip(`Loaded vault from ${offlineFolderPath}`);
+          return;
+        }
+        const localParsed = JSON.parse(localRaw);
+        const localTs = Number(localParsed && localParsed.updatedAt) || 0;
+        const diskTs = Number(diskParsed.updatedAt) || Number(res.mtimeMs) || 0;
+        if (diskTs > localTs + 1500) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(diskParsed));
+          if (!derivedKey) {
+            initAuthScreen();
+            showSyncedGreenStrip(`Loaded newer backup from ${offlineFolderPath}`);
+          }
+        }
+      } catch {}
+    }
+
     async function chooseOfflineFolder() {
+      if (window.pocketVaultDesktop && typeof window.pocketVaultDesktop.pickFolder === 'function') {
+        const res = await window.pocketVaultDesktop.pickFolder(offlineFolderPath);
+        if (!res || res.canceled || !res.folderPath) return;
+        offlineFolderPath = res.folderPath;
+        const inp = document.getElementById('offlineFolderPathInput');
+        if (inp) inp.value = offlineFolderPath;
+        saveSettings();
+        refreshSyncStatusUi();
+        await pullNewerDesktopBackupIfAvailable(false);
+        showToast(`Offline folder linked: ${offlineFolderPath}`);
+        return;
+      }
       if (typeof window.showDirectoryPicker === 'function') {
         try {
           const dirHandle = await window.showDirectoryPicker();
@@ -8898,6 +9295,23 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) {
         showToast('Nothing to back up');
+        return;
+      }
+      if (window.pocketVaultDesktop && typeof window.pocketVaultDesktop.saveBackup === 'function') {
+        const res = await window.pocketVaultDesktop.saveBackup(offlineFolderPath, GDRIVE_BACKUP_FILENAME, raw);
+        if (res && res.ok) {
+          if (res.folderPath && res.folderPath !== offlineFolderPath) {
+            offlineFolderPath = res.folderPath;
+            const inp = document.getElementById('offlineFolderPathInput');
+            if (inp) inp.value = offlineFolderPath;
+          }
+          lastOfflineBackupAt = Date.now();
+          saveSettings();
+          refreshSyncStatusUi();
+          showSyncedGreenStrip(`Synced locally to ${offlineFolderPath}`);
+        } else {
+          showToast((res && res.error) || 'Failed to save local Windows backup');
+        }
         return;
       }
       const targetName = offlineFolderPath || (localBackupFileHandle && localBackupFileHandle.name) || 'Pocket Vault';
@@ -9262,13 +9676,25 @@
         if (!raw) return;
         if (offlineHourlyAutoSync) {
           const targetName = offlineFolderPath || (localBackupFileHandle && localBackupFileHandle.name) || 'Pocket Vault';
-          if (localBackupFileHandle) {
-            try { await writeToLocalBackupHandle(raw); } catch {}
+          if (window.pocketVaultDesktop && typeof window.pocketVaultDesktop.saveBackup === 'function') {
+            try {
+              const res = await window.pocketVaultDesktop.saveBackup(offlineFolderPath, GDRIVE_BACKUP_FILENAME, raw);
+              if (res && res.ok) {
+                lastOfflineBackupAt = Date.now();
+                saveSettings();
+                refreshSyncStatusUi();
+                showSyncedGreenStrip(`Synced locally to ${res.folderPath || targetName}`);
+              }
+            } catch {}
+          } else {
+            if (localBackupFileHandle) {
+              try { await writeToLocalBackupHandle(raw); } catch {}
+            }
+            lastOfflineBackupAt = Date.now();
+            saveSettings();
+            refreshSyncStatusUi();
+            showSyncedGreenStrip(`Synced locally to ${targetName}`);
           }
-          lastOfflineBackupAt = Date.now();
-          saveSettings();
-          refreshSyncStatusUi();
-          showSyncedGreenStrip(`Synced locally to ${targetName}`);
         }
         if (gdriveAutoSync && navigator.onLine !== false && gdriveAccessToken && Date.now() < gdriveTokenExpiry - 30000) {
           await backupToGoogleDrive(true);
@@ -9325,6 +9751,7 @@
         closeCardStyleModal();
         closeNoteModal();
         closeBgModeModal();
+        closeCardActionModal();
         closeSolidBgColorModal();
         closeChangePasswordModal();
         closeFilterPopover();
@@ -9405,8 +9832,24 @@
     window.openChangePasswordModal = openChangePasswordModal;
     window.closeChangePasswordModal = closeChangePasswordModal;
 
+    window.openBackupFromAuthScreen = openBackupFromAuthScreen;
     loadSettings();
     initAuthScreen();
+    if (window.pocketVaultDesktop && typeof window.pocketVaultDesktop.getDefaultDir === 'function') {
+      (async () => {
+        if (!offlineFolderPath || offlineFolderPath === 'Pocket Vault') {
+          const defDir = await window.pocketVaultDesktop.getDefaultDir();
+          if (defDir) {
+            offlineFolderPath = defDir;
+            const inp = document.getElementById('offlineFolderPathInput');
+            if (inp) inp.value = offlineFolderPath;
+            saveSettings();
+            refreshSyncStatusUi();
+          }
+        }
+        await pullNewerDesktopBackupIfAvailable(true);
+      })();
+    }
   </script>
 </body>
 </html>

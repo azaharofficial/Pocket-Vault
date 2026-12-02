@@ -3655,6 +3655,68 @@
       margin-top: 2px;
     }
 
+  
+    /* Fingerprint / Windows Hello Unlock */
+    .btn-biometric {
+      width: 100%;
+      margin-top: 10px;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+      backdrop-filter: blur(8px);
+    }
+
+    .btn-biometric:hover {
+      background: rgba(16, 185, 129, 0.28);
+      border-color: rgba(52, 211, 153, 0.72);
+      color: #ffffff;
+    }
+
+    html[data-theme="light"] .btn-biometric {
+      color: #047857;
+      background: rgba(16, 185, 129, 0.13);
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+
+    html[data-theme="light"] .btn-biometric:hover {
+      background: rgba(16, 185, 129, 0.24);
+      color: #065f46;
+    }
+
+    .bio-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .bio-status-pill {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.45);
+      color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .bio-status-pill.active {
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.42);
+    }
+
+    html[data-theme="light"] .bio-status-pill {
+      background: rgba(241, 245, 249, 0.95);
+    }
+
+    html[data-theme="light"] .bio-status-pill.active {
+      color: #047857;
+      background: rgba(16, 185, 129, 0.14);
+    }
+
   </style>
 </head>
 <body>
@@ -3713,6 +3775,20 @@
         </div>
 
         <button type="submit" class="btn btn-primary" style="width: 100%;">Unlock Pocket Vault</button>
+        <button type="button" id="biometricUnlockBtn" class="btn btn-biometric hidden" onclick="unlockWithBiometric()">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
+            <path d="M14 13.12c0 2.38 0 6.38-1 8.88"/>
+            <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/>
+            <path d="M2 12a10 10 0 0 1 18-6"/>
+            <path d="M2 16h.01"/>
+            <path d="M21.8 16c.2-2 .131-5.354 0-6"/>
+            <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/>
+            <path d="M8.65 22c.21-.66.45-1.32.57-2"/>
+            <path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
+          </svg>
+          <span id="biometricUnlockBtnText">Unlock with Fingerprint</span>
+        </button>
 
         <div style="margin-top: 14px; text-align: center;">
           <button type="button" class="btn-sm" style="color: var(--text-muted);" onclick="promptResetFromLock()">Forgot password? Reset local vault</button>
@@ -3946,6 +4022,15 @@
         <div class="autolock-bar-slab">
           <span class="autolock-bar-label">Master Password</span>
           <button type="button" class="btn btn-secondary btn-sm" onclick="openChangePasswordModal()">🔑 Change Password</button>
+        </div>
+
+        <!-- FINGERPRINT / WINDOWS HELLO UNLOCK BAR SLAB -->
+        <div class="autolock-bar-slab" id="biometricSettingSlab">
+          <div class="bio-bar-left">
+            <span class="autolock-bar-label" id="biometricSettingLabel">Fingerprint Unlock</span>
+            <span id="biometricStatusPill" class="bio-status-pill">Off</span>
+          </div>
+          <button type="button" id="biometricToggleBtn" class="btn btn-secondary btn-sm" onclick="toggleBiometricUnlock()">👆 Enable</button>
         </div>
 
         <!-- ENCRYPTED VAULT BACKUP & RESTORE (OFFLINE + ONLINE SUB-SLABS) -->
@@ -4707,7 +4792,9 @@
   <script>
     const STORAGE_KEY = 'pocket_vault_encrypted_v1';
     const SETTINGS_KEY = 'pocket_vault_settings_v1';
+    const BIOMETRIC_KEY = 'pocket_vault_biometric_v1';
     const PBKDF2_ITERATIONS = 150000;
+    let sessionMasterPassword = null;
 
     // Segments only (All Items removed; Favorites moved to top icon beside Add Item)
     const DEFAULT_SEGMENTS = [
@@ -5428,6 +5515,7 @@
         document.getElementById('setupPassword').value = '';
         document.getElementById('setupConfirm').value = '';
       }
+      refreshBiometricUi();
     }
 
     document.getElementById('setupPassword').addEventListener('input', (e) => {
@@ -5460,6 +5548,7 @@
       derivedKey = await deriveAesKey(pw, currentSalt);
       vaultSegments = cloneDefaultSegments();
       vaultItems = document.getElementById('loadSampleData').checked ? getSampleItems() : [];
+      sessionMasterPassword = pw;
       await encryptAndSaveVault();
       enterApp();
       showToast('Pocket Vault created and encrypted');
@@ -5476,6 +5565,7 @@
         currentSalt = res.salt;
         vaultSegments = res.segments;
         vaultItems = res.items;
+        sessionMasterPassword = pw;
         err.classList.add('hidden');
         enterApp();
       } catch {
@@ -5492,12 +5582,14 @@
       renderEmojiPicker();
       renderAll();
       refreshGenerator();
+      refreshBiometricUi();
       setTimeout(() => goToSegment(currentSegmentIndex, false), 30);
     }
 
     function lockVault() {
       derivedKey = null;
       currentSalt = null;
+      sessionMasterPassword = null;
       vaultItems = [];
       vaultSegments = cloneDefaultSegments();
       currentSegmentIndex = 0;
@@ -5516,6 +5608,7 @@
     function promptResetFromLock() {
       if (confirm('Erase your local encrypted Pocket Vault? This cannot be undone unless you have a JSON backup.')) {
         localStorage.removeItem(STORAGE_KEY);
+        clearBiometricRecord();
         initAuthScreen();
         showToast('Local vault erased');
       }
@@ -9861,6 +9954,7 @@
     function resetVaultConfirmed() {
       if (confirm('Permanently erase all local Pocket Vault data? This cannot be undone.')) {
         localStorage.removeItem(STORAGE_KEY);
+        clearBiometricRecord();
         lockVault();
         showToast('Local vault erased');
       }
@@ -9946,13 +10040,379 @@
       err.classList.add('hidden');
       currentSalt = crypto.getRandomValues(new Uint8Array(16));
       derivedKey = await deriveAesKey(newPw, currentSalt);
+      sessionMasterPassword = newPw;
       await encryptAndSaveVault();
+      const bioUpdated = await syncBiometricAfterPasswordChange(newPw);
       closeChangePasswordModal();
-      showToast('Master password updated & vault re-encrypted');
+      if (bioUpdated === 're-enable') {
+        showToast('Master password updated — re-enable Fingerprint Unlock in Settings');
+      } else {
+        showToast('Master password updated & vault re-encrypted');
+      }
     });
 
     window.openChangePasswordModal = openChangePasswordModal;
     window.closeChangePasswordModal = closeChangePasswordModal;
+
+
+    // --- Fingerprint / Windows Hello Unlock (WebAuthn + PRF / Windows DPAPI) ---
+    function getBiometricDisplayName() {
+      const isWinDesktop = !!(window.pocketVaultDesktop && window.pocketVaultDesktop.platform === 'win32');
+      return isWinDesktop ? 'Windows Hello' : 'Fingerprint';
+    }
+
+    function isWebAuthnOriginSupported() {
+      if (!window.isSecureContext || !window.PublicKeyCredential || !navigator.credentials) return false;
+      const proto = location.protocol;
+      if (proto === 'https:') return true;
+      if (proto === 'http:' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1')) return true;
+      return false;
+    }
+
+    function getBiometricRecord() {
+      try {
+        const raw = localStorage.getItem(BIOMETRIC_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.credentialId || !parsed.mode) return null;
+        return parsed;
+      } catch {
+        return null;
+      }
+    }
+
+    function clearBiometricRecord() {
+      localStorage.removeItem(BIOMETRIC_KEY);
+      refreshBiometricUi();
+    }
+
+    async function deriveWrappingKeyFromRawBytes(rawBytes) {
+      const hash = await crypto.subtle.digest('SHA-256', rawBytes);
+      return crypto.subtle.importKey('raw', hash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+    }
+
+    async function wrapSecretWithAesKey(aesKey, plainText) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv },
+        aesKey,
+        new TextEncoder().encode(plainText)
+      );
+      return { iv: bufToBase64(iv), ciphertext: bufToBase64(ct) };
+    }
+
+    async function unwrapSecretWithAesKey(aesKey, ivB64, ctB64) {
+      const plainBuf = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: base64ToBuf(ivB64) },
+        aesKey,
+        base64ToBuf(ctB64)
+      );
+      return new TextDecoder().decode(plainBuf);
+    }
+
+    async function checkPlatformAuthenticatorAvailable() {
+      if (!isWebAuthnOriginSupported()) return false;
+      try {
+        if (typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === 'function') {
+          return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function refreshBiometricUi() {
+      const rec = getBiometricRecord();
+      const hasVault = !!localStorage.getItem(STORAGE_KEY);
+      const bioName = getBiometricDisplayName();
+      const originOk = isWebAuthnOriginSupported();
+      const hwAvailable = originOk ? await checkPlatformAuthenticatorAvailable() : false;
+
+      // 1. Lock/Unlock screen button
+      const unlockBtn = document.getElementById('biometricUnlockBtn');
+      const unlockTxt = document.getElementById('biometricUnlockBtnText');
+      if (unlockTxt) unlockTxt.textContent = `Unlock with ${bioName}`;
+      if (unlockBtn) {
+        const canUseOnLock = !!(hasVault && rec && originOk && hwAvailable);
+        unlockBtn.classList.toggle('hidden', !canUseOnLock);
+      }
+
+      // 2. Settings bar slab
+      const lbl = document.getElementById('biometricSettingLabel');
+      const pill = document.getElementById('biometricStatusPill');
+      const toggleBtn = document.getElementById('biometricToggleBtn');
+      if (lbl) lbl.textContent = `${bioName} Unlock`;
+
+      if (pill && toggleBtn) {
+        if (!originOk) {
+          pill.textContent = 'Needs HTTPS / App';
+          pill.classList.remove('active');
+          toggleBtn.textContent = 'ℹ️ Info';
+          toggleBtn.className = 'btn btn-secondary btn-sm';
+        } else if (!hwAvailable) {
+          pill.textContent = 'Unavailable';
+          pill.classList.remove('active');
+          toggleBtn.textContent = 'Unavailable';
+          toggleBtn.className = 'btn btn-secondary btn-sm';
+        } else if (rec) {
+          pill.textContent = 'Enabled';
+          pill.classList.add('active');
+          toggleBtn.textContent = '✕ Disable';
+          toggleBtn.className = 'btn btn-danger btn-sm';
+        } else {
+          pill.textContent = 'Off';
+          pill.classList.remove('active');
+          toggleBtn.textContent = '👆 Enable';
+          toggleBtn.className = 'btn btn-secondary btn-sm';
+        }
+      }
+    }
+
+    async function toggleBiometricUnlock() {
+      const bioName = getBiometricDisplayName();
+      const existing = getBiometricRecord();
+
+      if (existing) {
+        clearBiometricRecord();
+        showToast(`${bioName} Unlock disabled`);
+        return;
+      }
+
+      if (!isWebAuthnOriginSupported()) {
+        showToast('Fingerprint unlock requires HTTPS, localhost, or the Pocket Vault Windows Desktop App.');
+        return;
+      }
+
+      const hwAvailable = await checkPlatformAuthenticatorAvailable();
+      if (!hwAvailable) {
+        showToast(`No ${bioName} / biometric sensor detected on this device.`);
+        return;
+      }
+
+      if (!sessionMasterPassword) {
+        showToast('Lock and unlock once with your Master Password to enable biometric unlock.');
+        return;
+      }
+
+      try {
+        const challenge = crypto.getRandomValues(new Uint8Array(32));
+        const userId = crypto.getRandomValues(new Uint8Array(16));
+        const prfSalt = crypto.getRandomValues(new Uint8Array(32));
+        const rpId = location.hostname === '127.0.0.1' ? '127.0.0.1' : location.hostname;
+
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            challenge,
+            rp: { name: 'Pocket Vault', id: rpId },
+            user: {
+              id: userId,
+              name: 'pocket-vault-owner',
+              displayName: 'Pocket Vault Owner'
+            },
+            pubKeyCredParams: [
+              { type: 'public-key', alg: -7 },
+              { type: 'public-key', alg: -257 }
+            ],
+            authenticatorSelection: {
+              authenticatorAttachment: 'platform',
+              userVerification: 'required',
+              residentKey: 'preferred'
+            },
+            timeout: 60000,
+            attestation: 'none',
+            extensions: {
+              prf: {
+                eval: { first: prfSalt }
+              }
+            }
+          }
+        });
+
+        if (!cred || !cred.rawId) {
+          throw new Error('Biometric registration was cancelled.');
+        }
+
+        const credentialId = bufToBase64(cred.rawId);
+        const extResults = typeof cred.getClientExtensionResults === 'function'
+          ? cred.getClientExtensionResults()
+          : {};
+        const prfFirst = extResults && extResults.prf && extResults.prf.results && extResults.prf.results.first;
+
+        let record;
+        if (prfFirst && prfFirst.byteLength >= 16) {
+          // Tier 1: Hardware-backed WebAuthn PRF key wrapping
+          const wrapKey = await deriveWrappingKeyFromRawBytes(prfFirst);
+          const wrapped = await wrapSecretWithAesKey(wrapKey, sessionMasterPassword);
+          record = {
+            version: 1,
+            mode: 'prf',
+            rpId,
+            credentialId,
+            prfSalt: bufToBase64(prfSalt),
+            iv: wrapped.iv,
+            ciphertext: wrapped.ciphertext,
+            createdAt: Date.now()
+          };
+        } else if (window.pocketVaultDesktop && typeof window.pocketVaultDesktop.dpapiEncrypt === 'function') {
+          // Tier 2a: Windows DPAPI (safeStorage) + Windows Hello WebAuthn gate
+          const encRes = await window.pocketVaultDesktop.dpapiEncrypt(sessionMasterPassword);
+          if (encRes && encRes.ok && encRes.data) {
+            record = {
+              version: 1,
+              mode: 'dpapi',
+              rpId,
+              credentialId,
+              dpapiData: encRes.data,
+              createdAt: Date.now()
+            };
+          }
+        }
+
+        if (!record) {
+          // Tier 2b: Local AES-GCM device wrapping key + WebAuthn platform userVerification gate
+          const devKeyBytes = crypto.getRandomValues(new Uint8Array(32));
+          const wrapKey = await deriveWrappingKeyFromRawBytes(devKeyBytes);
+          const wrapped = await wrapSecretWithAesKey(wrapKey, sessionMasterPassword);
+          record = {
+            version: 1,
+            mode: 'device',
+            rpId,
+            credentialId,
+            deviceKey: bufToBase64(devKeyBytes),
+            iv: wrapped.iv,
+            ciphertext: wrapped.ciphertext,
+            createdAt: Date.now()
+          };
+        }
+
+        localStorage.setItem(BIOMETRIC_KEY, JSON.stringify(record));
+        await refreshBiometricUi();
+        showToast(`${bioName} Unlock enabled`);
+      } catch (err) {
+        if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) {
+          showToast(`${bioName} setup cancelled`);
+        } else {
+          showToast((err && err.message) || `Could not enable ${bioName} Unlock`);
+        }
+      }
+    }
+
+    async function unlockWithBiometric() {
+      const bioName = getBiometricDisplayName();
+      const errEl = document.getElementById('authError');
+      const rec = getBiometricRecord();
+      if (!rec) {
+        refreshBiometricUi();
+        return;
+      }
+
+      if (errEl) errEl.classList.add('hidden');
+
+      try {
+        const challenge = crypto.getRandomValues(new Uint8Array(32));
+        const getOptions = {
+          challenge,
+          rpId: rec.rpId || (location.hostname === '127.0.0.1' ? '127.0.0.1' : location.hostname),
+          allowCredentials: [{
+            type: 'public-key',
+            id: base64ToBuf(rec.credentialId)
+          }],
+          userVerification: 'required',
+          timeout: 60000
+        };
+
+        if (rec.mode === 'prf' && rec.prfSalt) {
+          getOptions.extensions = {
+            prf: {
+              eval: { first: base64ToBuf(rec.prfSalt) }
+            }
+          };
+        }
+
+        const assertion = await navigator.credentials.get({ publicKey: getOptions });
+        if (!assertion) {
+          throw new Error(`${bioName} verification cancelled.`);
+        }
+
+        let recoveredPw = null;
+        if (rec.mode === 'prf') {
+          const ext = typeof assertion.getClientExtensionResults === 'function'
+            ? assertion.getClientExtensionResults()
+            : {};
+          const prfFirst = ext && ext.prf && ext.prf.results && ext.prf.results.first;
+          if (!prfFirst) {
+            throw new Error('Biometric key derivation unavailable. Please unlock with your Master Password.');
+          }
+          const wrapKey = await deriveWrappingKeyFromRawBytes(prfFirst);
+          recoveredPw = await unwrapSecretWithAesKey(wrapKey, rec.iv, rec.ciphertext);
+        } else if (rec.mode === 'dpapi') {
+          if (!window.pocketVaultDesktop || typeof window.pocketVaultDesktop.dpapiDecrypt !== 'function') {
+            throw new Error('Windows DPAPI is unavailable. Please unlock with your Master Password.');
+          }
+          const decRes = await window.pocketVaultDesktop.dpapiDecrypt(rec.dpapiData);
+          if (!decRes || !decRes.ok || !decRes.plainText) {
+            throw new Error('Could not decrypt stored Windows Hello key. Please unlock with your Master Password.');
+          }
+          recoveredPw = decRes.plainText;
+        } else if (rec.mode === 'device') {
+          const wrapKey = await deriveWrappingKeyFromRawBytes(base64ToBuf(rec.deviceKey));
+          recoveredPw = await unwrapSecretWithAesKey(wrapKey, rec.iv, rec.ciphertext);
+        }
+
+        if (!recoveredPw) {
+          throw new Error('Could not recover unlock key. Please use your Master Password.');
+        }
+
+        const payload = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        const res = await decryptVault(recoveredPw, payload);
+        derivedKey = res.key;
+        currentSalt = res.salt;
+        vaultSegments = res.segments;
+        vaultItems = res.items;
+        sessionMasterPassword = recoveredPw;
+        if (errEl) errEl.classList.add('hidden');
+        enterApp();
+        showToast(`Unlocked with ${bioName}`);
+      } catch (err) {
+        if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) {
+          showToast(`${bioName} unlock cancelled`);
+          return;
+        }
+        if (errEl) {
+          errEl.textContent = (err && err.message) || `${bioName} unlock failed. Please enter your Master Password.`;
+          errEl.classList.remove('hidden');
+        }
+      }
+    }
+
+    async function syncBiometricAfterPasswordChange(newPw) {
+      const rec = getBiometricRecord();
+      if (!rec) return 'none';
+      try {
+        if (rec.mode === 'dpapi' && window.pocketVaultDesktop && typeof window.pocketVaultDesktop.dpapiEncrypt === 'function') {
+          const encRes = await window.pocketVaultDesktop.dpapiEncrypt(newPw);
+          if (encRes && encRes.ok && encRes.data) {
+            rec.dpapiData = encRes.data;
+            localStorage.setItem(BIOMETRIC_KEY, JSON.stringify(rec));
+            return 'updated';
+          }
+        } else if (rec.mode === 'device' && rec.deviceKey) {
+          const wrapKey = await deriveWrappingKeyFromRawBytes(base64ToBuf(rec.deviceKey));
+          const wrapped = await wrapSecretWithAesKey(wrapKey, newPw);
+          rec.iv = wrapped.iv;
+          rec.ciphertext = wrapped.ciphertext;
+          localStorage.setItem(BIOMETRIC_KEY, JSON.stringify(rec));
+          return 'updated';
+        }
+      } catch {}
+      // For PRF mode (or if re-wrap failed), clear stale record so user can re-enroll cleanly
+      clearBiometricRecord();
+      return 're-enable';
+    }
+
+    window.toggleBiometricUnlock = toggleBiometricUnlock;
+    window.unlockWithBiometric = unlockWithBiometric;
 
     window.openBackupFromAuthScreen = openBackupFromAuthScreen;
     loadSettings();

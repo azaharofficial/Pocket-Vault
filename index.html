@@ -3628,6 +3628,33 @@
       max-width: 150px;
     }
 
+  
+    /* Editable Hex Colour Code Inputs */
+    .hex-code-input {
+      width: 92px;
+      padding: 5px 8px;
+      font-size: 0.82rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--text-primary);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      text-transform: lowercase;
+      letter-spacing: 0.02em;
+    }
+
+    .hex-code-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .color-slot-card .hex-code-input {
+      width: 78px;
+      padding: 2px 6px;
+      font-size: 0.78rem;
+      margin-top: 2px;
+    }
+
   </style>
 </head>
 <body>
@@ -4337,7 +4364,7 @@
             <div class="title-wheel-side">
               <div style="display: flex; align-items: center; gap: 8px;">
                 <input type="color" id="styleTitleColor" value="#f8fafc" oninput="pickTitleColor(this.value)" style="width: 44px; height: 34px; padding: 2px; cursor: pointer;" />
-                <span id="styleTitleColorHex" style="font-size: 0.84rem; font-family: monospace; color: var(--text-secondary);">#f8fafc</span>
+                <input type="text" id="styleTitleColorHex" class="hex-code-input" value="#f8fafc" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Name colour hex code" oninput="onHexCodeInput(this, 'title')" onblur="onHexCodeBlur(this, 'title')" />
               </div>
               <div>
                 <label class="form-label" for="titleWheelBrightness" style="font-size: 0.72rem; margin-bottom: 3px;">Brightness</label>
@@ -4356,7 +4383,7 @@
           <label class="form-label" for="styleItemColor">Box Colour</label>
           <div style="display: flex; align-items: center; gap: 10px;">
             <input type="color" id="styleItemColor" value="#3b82f6" style="width: 52px; height: 38px; padding: 3px; cursor: pointer;" />
-            <span id="styleColorHex" style="font-size: 0.85rem; font-family: monospace; color: var(--text-secondary);">#3b82f6</span>
+            <input type="text" id="styleColorHex" class="hex-code-input" value="#3b82f6" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Box colour hex code" oninput="onHexCodeInput(this, 'card')" onblur="onHexCodeBlur(this, 'card')" />
           </div>
           <div id="colorSwatchRow" class="color-swatch-row"></div>
         </div>
@@ -4526,7 +4553,7 @@
             <div class="title-wheel-side">
               <div style="display: flex; align-items: center; gap: 8px;">
                 <input type="color" id="ctColorInput" value="#ffffff" oninput="pickCardTextColor(this.value)" style="width: 44px; height: 34px; padding: 2px; cursor: pointer;" />
-                <span id="ctColorHex" style="font-size: 0.84rem; font-family: monospace; color: var(--text-secondary);">#ffffff</span>
+                <input type="text" id="ctColorHex" class="hex-code-input" value="#ffffff" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Text colour hex code" oninput="onHexCodeInput(this, 'ct')" onblur="onHexCodeBlur(this, 'ct')" />
               </div>
               <div>
                 <label class="form-label" for="ctWheelBrightness" style="font-size: 0.72rem; margin-bottom: 3px;">Brightness</label>
@@ -4595,20 +4622,20 @@
         </div>
 
         <div class="color-slots-row" id="bgColorSlotsRow">
-          <button type="button" id="bgColorSlot1Btn" class="color-slot-card active" onclick="selectActiveBgColorSlot(1)">
+          <div role="button" tabindex="0" id="bgColorSlot1Btn" class="color-slot-card active" onclick="selectActiveBgColorSlot(1)">
             <div>
               <div class="card-field-label" id="bgColorSlot1Label">Colour</div>
-              <div id="solidBgColorHex" style="font-size: 0.8rem; font-family: monospace; color: var(--text-primary);">#1e3a8a</div>
+              <input type="text" id="solidBgColorHex" class="hex-code-input" value="#1e3a8a" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Left colour hex code" onclick="event.stopPropagation(); selectActiveBgColorSlot(1);" onfocus="selectActiveBgColorSlot(1);" oninput="onHexCodeInput(this, 'bg1')" onblur="onHexCodeBlur(this, 'bg1')" />
             </div>
             <span id="bgColorSlot1Dot" class="color-slot-dot" style="background: #1e3a8a;"></span>
-          </button>
-          <button type="button" id="bgColorSlot2Btn" class="color-slot-card hidden" onclick="selectActiveBgColorSlot(2)">
+          </div>
+          <div role="button" tabindex="0" id="bgColorSlot2Btn" class="color-slot-card hidden" onclick="selectActiveBgColorSlot(2)">
             <div>
               <div class="card-field-label">Right Colour</div>
-              <div id="solidBgColor2Hex" style="font-size: 0.8rem; font-family: monospace; color: var(--text-primary);">#0ea5e9</div>
+              <input type="text" id="solidBgColor2Hex" class="hex-code-input" value="#0ea5e9" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Right colour hex code" onclick="event.stopPropagation(); selectActiveBgColorSlot(2);" onfocus="selectActiveBgColorSlot(2);" oninput="onHexCodeInput(this, 'bg2')" onblur="onHexCodeBlur(this, 'bg2')" />
             </div>
             <span id="bgColorSlot2Dot" class="color-slot-dot" style="background: #0ea5e9;"></span>
-          </button>
+          </div>
         </div>
 
         <div class="color-wheel-wrap">
@@ -6624,11 +6651,69 @@
 
     function pickCardColor(hex) {
       document.getElementById('styleItemColor').value = hex;
-      document.getElementById('styleColorHex').textContent = hex;
+      const styleHexEl = document.getElementById('styleColorHex');
+      if (styleHexEl && document.activeElement !== styleHexEl) styleHexEl.value = hex;
       document.querySelectorAll('.color-swatch').forEach(sw => {
         sw.classList.toggle('active', sw.dataset.color.toLowerCase() === hex.toLowerCase());
       });
     }
+
+
+    function normalizeHexColorInput(raw) {
+      let s = String(raw || '').trim().replace(/^#+/, '');
+      if (/^[0-9a-fA-F]{3}$/.test(s)) {
+        s = s.split('').map(c => c + c).join('');
+      }
+      if (/^[0-9a-fA-F]{6}$/.test(s)) {
+        return '#' + s.toLowerCase();
+      }
+      return null;
+    }
+
+    function onHexCodeInput(inputEl, target) {
+      if (!inputEl) return;
+      const hex = normalizeHexColorInput(inputEl.value);
+      if (!hex) return;
+      if (target === 'title') {
+        pickTitleColor(hex);
+      } else if (target === 'card') {
+        pickCardColor(hex);
+      } else if (target === 'ct') {
+        pickCardTextColor(hex);
+      } else if (target === 'bg1') {
+        activeBgColorSlot = 1;
+        bgColor1 = hex;
+        syncBgColorSlotsUi();
+      } else if (target === 'bg2') {
+        activeBgColorSlot = 2;
+        bgColor2 = hex;
+        syncBgColorSlotsUi();
+      }
+    }
+
+    function onHexCodeBlur(inputEl, target) {
+      if (!inputEl) return;
+      const hex = normalizeHexColorInput(inputEl.value);
+      if (hex) {
+        inputEl.value = hex;
+        onHexCodeInput(inputEl, target);
+        return;
+      }
+      if (target === 'title') {
+        inputEl.value = document.getElementById('styleTitleColor')?.value || '#f8fafc';
+      } else if (target === 'card') {
+        inputEl.value = document.getElementById('styleItemColor')?.value || '#3b82f6';
+      } else if (target === 'ct') {
+        inputEl.value = document.getElementById('ctColorInput')?.value || '#ffffff';
+      } else if (target === 'bg1') {
+        inputEl.value = bgColor1 || '#1e3a8a';
+      } else if (target === 'bg2') {
+        inputEl.value = bgColor2 || '#0ea5e9';
+      }
+    }
+
+    window.onHexCodeInput = onHexCodeInput;
+    window.onHexCodeBlur = onHexCodeBlur;
 
     document.getElementById('styleItemColor').addEventListener('input', (e) => {
       pickCardColor(e.target.value);
@@ -6930,9 +7015,11 @@
       document.getElementById('bgColorSlot1Btn').classList.toggle('active', activeBgColorSlot === 1);
       document.getElementById('bgColorSlot2Btn').classList.toggle('active', activeBgColorSlot === 2);
 
-      document.getElementById('solidBgColorHex').textContent = bgColor1;
+      const bgHex1El = document.getElementById('solidBgColorHex');
+      if (bgHex1El && document.activeElement !== bgHex1El) bgHex1El.value = bgColor1;
       document.getElementById('bgColorSlot1Dot').style.background = bgColor1;
-      document.getElementById('solidBgColor2Hex').textContent = bgColor2;
+      const bgHex2El = document.getElementById('solidBgColor2Hex');
+      if (bgHex2El && document.activeElement !== bgHex2El) bgHex2El.value = bgColor2;
       document.getElementById('bgColorSlot2Dot').style.background = bgColor2;
 
       const currentHex = activeBgColorSlot === 2 ? bgColor2 : bgColor1;
@@ -7568,7 +7655,7 @@
       const inp = document.getElementById('ctColorInput');
       const lbl = document.getElementById('ctColorHex');
       if (inp) inp.value = hex;
-      if (lbl) lbl.textContent = hex;
+      if (lbl && document.activeElement !== lbl) lbl.value = hex;
       renderCardTextSwatches(hex);
       syncCardTextPreview();
     }
@@ -7889,7 +7976,7 @@
       const inp = document.getElementById('styleTitleColor');
       const lbl = document.getElementById('styleTitleColorHex');
       if (inp) inp.value = hex;
-      if (lbl) lbl.textContent = hex;
+      if (lbl && document.activeElement !== lbl) lbl.value = hex;
       renderTitleColorSwatches(hex);
       syncStyleTitlePreview();
     }

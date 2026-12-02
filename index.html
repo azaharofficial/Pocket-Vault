@@ -4213,9 +4213,15 @@
             </div>
           </div>
 
-          <div class="form-group" id="feeWaiverFieldWrap" style="display: none;">
-            <label class="form-label" for="cardFeeWaiverInput">Fee Waiver Criteria</label>
-            <input type="text" id="cardFeeWaiverInput" maxlength="60" placeholder="e.g. ₹2,00,000 / year" autocomplete="off" />
+          <div id="feeWaiverFieldWrap" style="display: none; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="form-group">
+              <label class="form-label" for="cardFeeWaiverInput">Fee Waiver Criteria</label>
+              <input type="text" id="cardFeeWaiverInput" maxlength="60" placeholder="e.g. ₹2,00,000 / year" autocomplete="off" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="cardFeeChargedOnInput">Fee Is Charged On</label>
+              <input type="text" id="cardFeeChargedOnInput" maxlength="60" placeholder="e.g. March / 15 Oct" autocomplete="off" />
+            </div>
           </div>
 
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
@@ -6192,6 +6198,7 @@
       cardKind: { label: 'Card Category', size: 10, color: '#f1f5f9' },
       cardFee: { label: 'Card Fee', size: 10, color: '#6ee7b7' },
       cardFeeWaiver: { label: 'Fee waiver criteria', size: 9, color: '#fde68a' },
+      cardFeeChargedOn: { label: 'Fee is charged on', size: 9, color: '#fde68a' },
       cardBillingDay: { label: 'Billing Day (1–31)', size: 11, color: '#ffffff' },
       cardDueDay: { label: 'Due Day (1–31)', size: 11, color: '#ffffff' },
       cardNumber: { label: 'Card Number', size: 17, color: '#ffffff' },
@@ -6240,6 +6247,7 @@
       const stKind = getCardTextStyle(item, 'cardKind');
       const stFee = getCardTextStyle(item, 'cardFee');
       const stFeeWaiver = getCardTextStyle(item, 'cardFeeWaiver');
+      const stFeeChargedOn = getCardTextStyle(item, 'cardFeeChargedOn');
       const stBill = getCardTextStyle(item, 'cardBillingDay');
       const stDue = getCardTextStyle(item, 'cardDueDay');
       const stNum = getCardTextStyle(item, 'cardNumber');
@@ -6260,6 +6268,10 @@
       const feeWaiverLabel = escapeHtml((item.cardFeeWaiverLabel || '').trim() || 'Fee waiver criteria');
       const feeWaiverVal = (item.cardFeeWaiver && String(item.cardFeeWaiver).trim())
         ? escapeHtml(String(item.cardFeeWaiver).trim())
+        : '--';
+      const feeChargedOnLabel = escapeHtml((item.cardFeeChargedOnLabel || '').trim() || 'Fee is charged on');
+      const feeChargedOnVal = (item.cardFeeChargedOn && String(item.cardFeeChargedOn).trim())
+        ? escapeHtml(String(item.cardFeeChargedOn).trim())
         : '--';
 
       const creditMidHtml = isCredit ? `
@@ -6327,6 +6339,10 @@
                 <button type="button" class="bank-fee-waiver-line" onpointerdown="event.stopPropagation()" onclick="openCardTextEditor(event, '${item.id}', 'cardFeeWaiver')" title="Click to edit fee waiver criteria, font size & colour" style="font-size: ${stFeeWaiver.size}px; color: ${escapeHtml(stFeeWaiver.color)};">
                   <span class="bank-perk-label">${feeWaiverLabel}:</span>
                   <span class="bank-perk-val">${feeWaiverVal}</span>
+                </button>
+                <button type="button" class="bank-fee-waiver-line" onpointerdown="event.stopPropagation()" onclick="openCardTextEditor(event, '${item.id}', 'cardFeeChargedOn')" title="Click to edit fee charged date, font size & colour" style="font-size: ${stFeeChargedOn.size}px; color: ${escapeHtml(stFeeChargedOn.color)};">
+                  <span class="bank-perk-label">${feeChargedOnLabel}:</span>
+                  <span class="bank-perk-val">${feeChargedOnVal}</span>
                 </button>` : ''}
               </div>
             </div>
@@ -7622,6 +7638,10 @@
         const lbl = (document.getElementById('ctPerkLabelInput')?.value || '').trim() || 'Fee waiver criteria';
         const val = (document.getElementById('ctValueInput')?.value || '').trim();
         previewText = `${lbl}: ${val || '--'}`;
+      } else if (field === 'cardFeeChargedOn') {
+        const lbl = (document.getElementById('ctPerkLabelInput')?.value || '').trim() || 'Fee is charged on';
+        const val = (document.getElementById('ctValueInput')?.value || '').trim();
+        previewText = `${lbl}: ${val || '--'}`;
       } else if (field === 'cardLoungeQuarter') {
         const lbl = (document.getElementById('ctPerkLabelInput')?.value || '').trim() || 'Airport Lounge/Quarter';
         const num = (document.getElementById('ctValueInput')?.value || '').trim();
@@ -7661,7 +7681,7 @@
       const perkLabelWrap = document.getElementById('ctPerkLabelWrap');
       const perkLabelInp = document.getElementById('ctPerkLabelInput');
       const isRupeeOnly = field === 'cardSpendCriteria';
-      const isPerkField = field === 'cardLoungeQuarter' || field === 'cardSpendCriteria' || field === 'cardFeeWaiver';
+      const isPerkField = field === 'cardLoungeQuarter' || field === 'cardSpendCriteria' || field === 'cardFeeWaiver' || field === 'cardFeeChargedOn';
       textWrap.classList.toggle('hidden', field === 'cardKind' || field === 'cardFee' || isRupeeOnly);
       kindWrap.classList.toggle('hidden', field !== 'cardKind');
       feeWrap.classList.toggle('hidden', field !== 'cardFee');
@@ -7672,7 +7692,9 @@
           ? ((item.cardLoungeLabel || '').trim() || 'Airport Lounge/Quarter')
           : field === 'cardFeeWaiver'
             ? ((item.cardFeeWaiverLabel || '').trim() || 'Fee waiver criteria')
-            : ((item.cardSpendLabel || '').trim() || 'Spend Criteria/Quarter');
+            : field === 'cardFeeChargedOn'
+              ? ((item.cardFeeChargedOnLabel || '').trim() || 'Fee is charged on')
+              : ((item.cardSpendLabel || '').trim() || 'Spend Criteria/Quarter');
       }
 
       const inp = document.getElementById('ctValueInput');
@@ -7688,7 +7710,7 @@
         if (lbl) lbl.textContent = meta.label;
         if (rInp) rInp.value = stripRupeeAmount(item.cardSpendCriteria || '');
       } else if (inp) {
-        inp.maxLength = field === 'cardNumber' ? 23 : field === 'cardExpiry' ? 5 : field === 'cardCvv' ? 4 : (field === 'cardBillingDay' || field === 'cardDueDay') ? 2 : field === 'cardLoungeQuarter' ? 6 : field === 'cardFeeWaiver' ? 60 : 40;
+        inp.maxLength = field === 'cardNumber' ? 23 : field === 'cardExpiry' ? 5 : field === 'cardCvv' ? 4 : (field === 'cardBillingDay' || field === 'cardDueDay') ? 2 : field === 'cardLoungeQuarter' ? 6 : (field === 'cardFeeWaiver' || field === 'cardFeeChargedOn') ? 60 : 40;
         inp.inputMode = field === 'cardLoungeQuarter' ? 'numeric' : 'text';
         if (field === 'cardNumber') {
           inp.value = formatCardNumberDisplay(item.cardNumber || '', item.cardNetwork || 'Visa');
@@ -7800,6 +7822,10 @@
           const customLbl = (document.getElementById('ctPerkLabelInput')?.value || '').trim();
           item.cardFeeWaiverLabel = customLbl || 'Fee waiver criteria';
           item.cardFeeWaiver = rawVal;
+        } else if (field === 'cardFeeChargedOn') {
+          const customLbl = (document.getElementById('ctPerkLabelInput')?.value || '').trim();
+          item.cardFeeChargedOnLabel = customLbl || 'Fee is charged on';
+          item.cardFeeChargedOn = rawVal;
         } else if (field === 'cardLoungeQuarter') {
           const customLbl = (document.getElementById('ctPerkLabelInput')?.value || '').trim();
           item.cardLoungeLabel = customLbl || 'Airport Lounge/Quarter';
@@ -8493,7 +8519,7 @@
       document.getElementById('feeBtnAnnual').classList.toggle('active', isAnnual);
       document.getElementById('annualChargeFieldWrap').style.display = isAnnual ? 'block' : 'none';
       const waiverWrap = document.getElementById('feeWaiverFieldWrap');
-      if (waiverWrap) waiverWrap.style.display = isAnnual ? 'block' : 'none';
+      if (waiverWrap) waiverWrap.style.display = isAnnual ? 'grid' : 'none';
     }
 
     function syncModalSpendCriteriaVisibility() {
@@ -8601,6 +8627,8 @@
           document.getElementById('cardAnnualChargeInput').value = stripRupeeAmount(item.cardAnnualCharge || '');
           const waiverInp = document.getElementById('cardFeeWaiverInput');
           if (waiverInp) waiverInp.value = item.cardFeeWaiver || '';
+          const chargedOnInp = document.getElementById('cardFeeChargedOnInput');
+          if (chargedOnInp) chargedOnInp.value = item.cardFeeChargedOn || '';
           const loungeInp = document.getElementById('cardLoungeQuarterInput');
           const spendInp = document.getElementById('cardSpendCriteriaInput');
           if (loungeInp) loungeInp.value = item.cardLoungeQuarter !== undefined && item.cardLoungeQuarter !== null ? String(item.cardLoungeQuarter) : '';
@@ -8631,6 +8659,8 @@
         document.getElementById('cardAnnualChargeInput').value = '';
         const waiverInpNew = document.getElementById('cardFeeWaiverInput');
         if (waiverInpNew) waiverInpNew.value = '';
+        const chargedOnInpNew = document.getElementById('cardFeeChargedOnInput');
+        if (chargedOnInpNew) chargedOnInpNew.value = '';
         const loungeInpNew = document.getElementById('cardLoungeQuarterInput');
         const spendInpNew = document.getElementById('cardSpendCriteriaInput');
         if (loungeInpNew) loungeInpNew.value = '';
@@ -8749,6 +8779,11 @@
           cardFeeWaiver: (() => {
             const isAnn = document.getElementById('cardFeeTypeInput').value === 'Annual';
             return isAnn ? (document.getElementById('cardFeeWaiverInput')?.value || '').trim() : '';
+          })(),
+          cardFeeChargedOnLabel: (existing && existing.cardFeeChargedOnLabel) || undefined,
+          cardFeeChargedOn: (() => {
+            const isAnn = document.getElementById('cardFeeTypeInput').value === 'Annual';
+            return isAnn ? (document.getElementById('cardFeeChargedOnInput')?.value || '').trim() : '';
           })(),
           cardLoungeLabel: (existing && existing.cardLoungeLabel) || undefined,
           cardSpendLabel: (existing && existing.cardSpendLabel) || undefined,
